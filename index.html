@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AdvisoryCheck | is your version affected?</title>
+<meta name="description" content="Paste a package, the version you run and a security advisory. GenLayer validators read the advisory, and code decides if your version is affected.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101c1a'/%3E%3Cpath d='M32 10l18 7v14c0 12-8 20-18 24-10-4-18-12-18-24V17z' fill='%23e8f5f1'/%3E%3Cpath d='M24 32l6 6 11-12' stroke='%23101c1a' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b1312;--panel:#101c1a;--line:#27413c;--text:#eaf6f2;--mute:#9bb9b1;--accent:#5fd6b8;--amber:#f2c14e;--red:#ff7a7a;--green:#6fe3a6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--panel);display:grid;place-items:center;border:1px solid var(--line)}
+h1{font-size:22px;margin:0}.tag{color:var(--mute);font-size:14px}
+main{max-width:1060px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,textarea,select{width:100%;background:#0b1514;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{min-height:130px;resize:vertical;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{background:var(--accent);color:#06201a;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.small{padding:6px 12px;font-size:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--mute)}.ev{color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{color:var(--mute);font-weight:600}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.v-PASS{background:#12402f;color:var(--green)}.v-FAIL{background:#4a1d1d;color:var(--red)}
+.v-REVIEW{background:#4a3d12;color:var(--amber)}.v-WAIT{background:#223330;color:var(--mute)}
+.d-AFFECTED{color:var(--red)}.d-NOT_AFFECTED{color:var(--green)}.d-UNKNOWN{color:var(--amber)}
+.lic{font-weight:700}
+.summary{font-size:18px;font-weight:700;margin:0 0 10px}
+.tablewrap{overflow-x:auto}
+#log{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:220px;overflow:auto}
+#log .e{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0}
+#log .e.ok{border-color:var(--green)}#log .e.err{border-color:var(--red)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#12302a;border:1px solid var(--accent);padding:10px 16px;border-radius:10px;max-width:92vw;display:none;z-index:9}
+#toast.err{border-color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 64 64"><path d="M32 6l20 8v16c0 14-9 22-20 27C21 52 12 44 12 30V14z" fill="#eaf6f2"/><path d="M23 31l7 7 12-14" stroke="#101c1a" stroke-width="4" fill="none"/></svg></div>
+    <div><h1>AdvisoryCheck</h1><div class="tag">Is the version you run hit by this advisory? Validators read it, code decides.</div></div>
+  </div>
+  <div class="row"><span id="who" class="muted">Not connected</span><button id="connect">Connect wallet</button></div>
+</header>
+<main>
+  <div class="card">
+    <h2>How it works</h2>
+    <p class="muted" style="margin:0">Add the package, the version you run and its security advisory. Press <b>Add to chain</b>, then <b>Check</b>: GenLayer validators read the advisory and extract the affected version ranges. Every version number, the package name and the quoted words must really appear on the page, otherwise the answer is UNKNOWN. <b>The model only extracts the ranges; plain code in the contract decides if your version is inside them.</b> UNKNOWN is never treated as safe.</p>
+    <label for="contract">Contract address (GenLayer Studio, GenVM v0.4)</label>
+    <div class="row"><input id="contract" spellcheck="false" style="flex:1;min-width:260px"><button class="ghost small" id="saveAddr">Use this address</button></div>
+  </div>
+
+  <div class="card">
+    <h2>1 · Your packages</h2>
+    <label for="deps">One per line: <code>package | version | advisory</code>. The advisory can be an ID like <code>GHSA-xxxx-xxxx-xxxx</code> (up to 10 per wallet) or an https link to a public advisory page.</label>
+    <textarea id="deps" spellcheck="false" placeholder="flask | 2.0.1 | GHSA-m2qf-hxjv-5gpq&#10;requests | 2.28.0 | GHSA-j8r2-6x86-q33q"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="addDeps">Add to chain</button>
+      <button class="ghost small" id="example">Load example (real advisories)</button>
+    </div>
+    <p class="ev">Tip: an advisory ID is turned into the matching page of the public OSV database (api.osv.dev), which lists the affected and fixed versions. Versions must be plain dotted numbers such as 2.0.1 (up to 4 parts). Only the first 12,000 characters of a page are read. "Safe" here only means safe against <b>this</b> advisory, not against every vulnerability.</p>
+  </div>
+
+  <div class="card">
+    <h2>2 · Policy check</h2>
+    <label for="policy">Your policy</label>
+    <select id="policy">
+      <option value="gate">Block if affected (unreadable advisories need a manual check)</option>
+      <option value="strict">Strict: only a confirmed "not affected" passes</option>
+    </select>
+    <div id="summary" class="summary" style="margin-top:14px">Connect your wallet to see your packages.</div>
+    <div class="row" style="margin-bottom:10px"><button id="classifyAll" class="small">Check all not-yet-checked</button><button class="ghost small" id="reload">Reload list</button></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>Package</th><th>Your version</th><th>Advisory says</th><th>Fixed in</th><th>Policy</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="muted">Nothing yet.</td></tr></tbody>
+    </table></div>
+    <div id="todo" class="summary" style="font-size:15px;margin-top:12px"></div>
+    <div id="evidence" class="ev" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card"><h2>Activity</h2><div id="log" class="muted">Nothing yet.</div></div>
+</main>
+<div id="toast" role="status"></div>
+
+<script type="module">
+const DEFAULT_CONTRACT = "0x4E0A921e2ea00864FBcE575A7D9612191e142Bf8";
+const MAX_OWN = 10;
+const NAME_RE = /^[A-Za-z0-9_.@\/-]{1,60}$/;
+const VER_RE = /^\d{1,6}(\.\d{1,6}){0,3}$/;
+const ID_RE = /^(GHSA(-[a-z0-9]{4}){3}|CVE-\d{4}-\d{4,}|PYSEC-\d{4}-\d+)$/i;
+const EXAMPLE = [
+  "flask | 2.0.1 | GHSA-m2qf-hxjv-5gpq",
+  "flask | 2.3.1 | GHSA-m2qf-hxjv-5gpq",
+  "flask | 3.0.0 | GHSA-m2qf-hxjv-5gpq",
+  "requests | 2.28.0 | GHSA-j8r2-6x86-q33q",
+  "requests | 2.31.0 | GHSA-j8r2-6x86-q33q"
+].join("\n");
+const SDK = [
+  ["https://esm.sh/genlayer-js@^2.0.0","https://esm.sh/genlayer-js@^2.0.0/chains","https://esm.sh/genlayer-js@^2.0.0/types"],
+  ["https://esm.sh/genlayer-js@2","https://esm.sh/genlayer-js@2/chains","https://esm.sh/genlayer-js@2/types"],
+  ["https://esm.sh/genlayer-js","https://esm.sh/genlayer-js/chains","https://esm.sh/genlayer-js/types"]
+];
+const $ = id => document.getElementById(id);
+const store = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
+let sdk, rclient, wclient, account = "", busy = false, entries = [];
+
+function el(tag, props = {}, ...kids){
+  const n = document.createElement(tag);
+  for(const [k,v] of Object.entries(props)){ if(k==="class") n.className=v; else if(k.startsWith("on")) n.addEventListener(k.slice(2),v); else n.setAttribute(k,v); }
+  for(const kid of kids){ n.append(kid instanceof Node ? kid : document.createTextNode(String(kid))); }
+  return n;
+}
+const msg = e => String((e && (e.shortMessage || e.message)) || e).slice(0,260);
+const short = h => h ? String(h).slice(0,10)+"…" : "";
+const addr = () => $("contract").value.trim();
+function toast(t, kind){ const n=$("toast"); n.textContent=t; n.className = kind==="err"?"err":""; n.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>n.style.display="none",5200); }
+function logStart(label){
+  const box = $("log"); if(box.classList.contains("muted")){ box.textContent=""; box.classList.remove("muted"); }
+  const e = el("div",{class:"e"}, el("b",{},label)); box.prepend(e); return e;
+}
+function step(e, t){ e.append(el("div",{},t)); }
+function done(e, t, ok){ e.classList.add(ok?"ok":"err"); e.append(el("div",{},t)); }
+function setBusy(b){ document.querySelectorAll("button").forEach(x => { if(x.id!=="connect") x.disabled = b; }); }
+
+async function loadSdk(){
+  if(sdk) return sdk;
+  let last;
+  for(const [a,b,c] of SDK){
+    try{
+      const [core,chains,types] = await Promise.all([import(a),import(b),import(c)]);
+      sdk = { createClient: core.createClient, chain: chains.studionet, TS: types.TransactionStatus, ER: types.ExecutionResult };
+      return sdk;
+    }catch(e){ last = e; }
+  }
+  throw new Error("Could not load the GenLayer SDK: "+msg(last));
+}
+async function readClient(){
+  if(rclient) return rclient;
+  const s = await loadSdk(); rclient = s.createClient({ chain: s.chain }); return rclient;
+}
+async function readRaw(fn, args = []){ const c = await readClient(); return c.readContract({ address: addr(), functionName: fn, args }); }
+async function readJSON(fn, args = []){
+  const r = await readRaw(fn, args);
+  if(typeof r === "string"){ try{ return JSON.parse(r); }catch(e){ return r; } }
+  return r;
+}
+
+async function connect(){
+  try{
+    if(!window.ethereum){ toast("No wallet found. Install MetaMask first.","err"); return; }
+    const s = await loadSdk();
+    const accts = await window.ethereum.request({ method:"eth_requestAccounts" });
+    account = accts[0];
+    wclient = s.createClient({ chain: s.chain, account, provider: window.ethereum });
+    if(typeof wclient.connect === "function") await wclient.connect("studionet");
+    $("who").textContent = account.slice(0,6)+"…"+account.slice(-4);
+    $("connect").textContent = "Connected";
+    await reload();
+  }catch(e){ toast("Could not connect: "+msg(e),"err"); }
+}
+
+// A write is only called a success after the change is read back from the contract.
+async function send(label, fn, args, probe){
+  if(!account || !wclient){ toast("Connect your wallet first.","err"); return false; }
+  if(busy){ toast("Wait for the current action to finish.","err"); return false; }
+  busy = true; setBusy(true);
+  const e = logStart(label);
+  try{
+    const s = await loadSdk();
+    let fees;
+    if(typeof wclient.estimateTransactionFeesForWrite === "function"){
+      let lastErr;
+      for(let i = 1; i <= 3 && !fees; i++){
+        try{
+          const est = await wclient.estimateTransactionFeesForWrite({ account, address: addr(), functionName: fn, args, value: 0n });
+          fees = { distribution: est.distribution, feeValue: est.feeValue };
+        }catch(err){
+          lastErr = err;
+          if(i < 3){ step(e,"Fee estimate failed (try "+i+" of 3), trying again…"); await new Promise(r => setTimeout(r, 2500)); }
+        }
+      }
+      if(!fees) throw new Error("Studio could not estimate the fee after 3 tries ("+msg(lastErr)+"). This is usually a short hiccup: wait a few seconds and press the button again. Nothing was sent.");
+    }
+    step(e,"Confirm in your wallet…");
+    const hash = await wclient.writeContract({ address: addr(), functionName: fn, args, value: 0n, ...(fees ? { fees } : {}) });
+    step(e,"Sent "+short(hash)+". Waiting for validators (can take a minute)…");
+    const rc = await (await readClient()).waitForTransactionReceipt({ hash, status: s.TS.ACCEPTED, retries: 200, interval: 3000 });
+    const res = rc && rc.txExecutionResultName;
+    if(res && s.ER && res === s.ER.FINISHED_WITH_ERROR){
+      done(e,"The contract refused this action (for example a limit was reached). Nothing changed.", false);
+      toast(label+": refused by the contract.","err"); return false;
+    }
+    step(e,"Accepted. Checking the result on-chain…");
+    const p = await probe();
+    done(e, p.note, p.ok); toast(p.ok ? label+": done." : label+": "+p.note, p.ok ? "" : "err");
+    return p.ok;
+  }catch(err){
+    done(e,"Failed: "+msg(err), false); toast(label+" failed: "+msg(err),"err"); return false;
+  }finally{ busy = false; setBusy(false); try{ await reload(); }catch(e2){} }
+}
+
+// ---------- policy ----------
+function verdict(row, policy){
+  if(row.verdict === "NOT_CHECKED") return { v:"WAIT", why:"not checked yet" };
+  if(row.verdict === "AFFECTED") return { v:"FAIL", why: row.fixed_in === "none" ? "affected, no fix yet" : "affected, upgrade to "+row.fixed_in+" or later" };
+  if(row.verdict === "NOT_AFFECTED") return { v:"PASS", why:"outside the affected ranges" };
+  return policy === "strict" ? { v:"FAIL", why:"could not confirm, treated as unsafe" } : { v:"REVIEW", why:"advisory not clear, check it by hand" };
+}
+const SAYS = { AFFECTED:"AFFECTED", NOT_AFFECTED:"NOT AFFECTED", UNKNOWN:"UNKNOWN", NOT_CHECKED:"-" };
+async function loadEntries(){
+  let list;
+  if(account) list = await readJSON("get_entries_by_owner",[account]);
+  else list = await readJSON("get_recent",[20n]);
+  list = Array.isArray(list) ? list : [];
+  const out = [];
+  for(const it of list){
+    const t = await readJSON("get_verdict",[BigInt(it.id)]);
+    out.push({ id: it.id, package: it.package, version: it.version, url: it.url, verdict: t.verdict,
+               fixed_in: t.fixed_in || "", quote: t.quote || "", why: t.why || "", last_note: t.last_note });
+  }
+  return out.sort((a,b) => a.id - b.id);
+}
+function render(){
+  const policy = $("policy").value;
+  const body = $("rows"); body.textContent = "";
+  $("todo").textContent = "";
+  if(!entries.length){
+    body.append(el("tr",{}, el("td",{colspan:"7",class:"muted"}, account ? "No packages yet. Add some above." : "Nothing yet.")));
+    $("summary").textContent = account ? "No packages yet." : "Connect your wallet to see your packages.";
+    $("evidence").textContent = ""; return;
+  }
+  let pass = 0, fail = 0, review = 0, wait = 0, affected = 0;
+  const fixes = [];
+  for(const r of entries){
+    const v = verdict(r, policy);
+    if(v.v==="PASS") pass++; else if(v.v==="FAIL") fail++; else if(v.v==="REVIEW") review++; else wait++;
+    if(r.verdict === "AFFECTED"){ affected++; fixes.push(r.fixed_in === "none" ? r.package+" "+r.version+": no fix yet" : r.package+" "+r.version+" → "+r.fixed_in+" or later"); }
+    const checked = r.verdict !== "NOT_CHECKED";
+    const btn = el("button",{class:"ghost small",onclick:()=>check(r.id)}, checked ? "Re-check" : "Check");
+    body.append(el("tr",{},
+      el("td",{}, r.id),
+      el("td",{}, el("div",{class:"lic"}, r.package), el("a",{href:r.url,target:"_blank",rel:"noopener noreferrer",class:"ev"}, "advisory")),
+      el("td",{}, r.version),
+      el("td",{}, el("div",{class:"lic d-"+r.verdict}, SAYS[r.verdict] || r.verdict), r.verdict === "UNKNOWN" && r.why ? el("div",{class:"ev"}, "Why: "+r.why.slice(0,140)) : ""),
+      el("td",{}, r.verdict === "AFFECTED" ? (r.fixed_in === "none" ? "none yet" : r.fixed_in) : "-"),
+      el("td",{}, el("span",{class:"pill v-"+v.v}, v.v === "WAIT" ? "NOT CHECKED" : v.v), v.why && v.v !== "PASS" ? el("div",{class:"ev"}, v.why) : ""),
+      el("td",{}, btn)));
+  }
+  let s = pass+" of "+entries.length+" pass your policy";
+  if(fail) s += " · "+fail+" fail";
+  if(review) s += " · "+review+" need a manual check";
+  if(wait) s += " · "+wait+" not checked yet";
+  $("summary").textContent = s;
+  if(fixes.length) $("todo").textContent = "To fix: "+fixes.join("  ·  ");
+  const quotes = entries.filter(r => r.quote).map(r => r.package+" "+r.version+": “"+r.quote+"”");
+  $("evidence").textContent = quotes.length ? "Evidence quoted from the advisories: "+quotes.join("  ·  ") : "";
+}
+async function reload(){
+  try{ entries = await loadEntries(); render(); }
+  catch(err){ $("summary").textContent = "Could not read the contract: "+msg(err); }
+}
+
+// ---------- actions ----------
+function advisoryUrl(s){
+  s = s.trim();
+  if(ID_RE.test(s)){
+    const id = s.toUpperCase().startsWith("GHSA") ? "GHSA"+s.slice(4).toLowerCase() : s.toUpperCase();
+    return "https://api.osv.dev/v1/vulns/"+id;
+  }
+  return s;
+}
+function parseDeps(text){
+  const out = [], bad = [];
+  for(const raw of text.split("\n")){
+    const line = raw.trim(); if(!line) continue;
+    const p = line.split("|").map(x => x.trim());
+    if(p.length !== 3){ bad.push(line.slice(0,60)+" (use: package | version | advisory)"); continue; }
+    const [pkg, ver, adv] = p;
+    const url = advisoryUrl(adv);
+    if(!NAME_RE.test(pkg)){ bad.push(line.slice(0,60)+" (package name)"); continue; }
+    if(!VER_RE.test(ver)){ bad.push(line.slice(0,60)+" (version must be like 2.0.1)"); continue; }
+    if(!/^https:\/\//.test(url)){ bad.push(line.slice(0,60)+" (advisory must be an ID or an https link)"); continue; }
+    out.push({ package: pkg, version: ver, url });
+  }
+  return { out, bad };
+}
+async function check(id){
+  const before = await readJSON("get_entry",[BigInt(id)]).catch(()=>({checks:0}));
+  await send("Check #"+id,"check",[BigInt(id)], async()=>{
+    const e = await readJSON("get_entry",[BigInt(id)]);
+    if(!(e.checks > before.checks)) return { ok:false, note:"The check was accepted but nothing was recorded." };
+    if(e.last_note === "OK") return { ok:true, note:"Validators agreed: "+e.verdict+(e.verdict==="AFFECTED" ? (e.fixed_in==="none" ? " (no fix yet)." : " (fixed in "+e.fixed_in+").") : ".") };
+    return { ok:false, note:"The advisory could not be fetched ("+e.last_note+"). The old answer was kept." };
+  });
+}
+$("addDeps").addEventListener("click", async () => {
+  if(!account){ toast("Connect your wallet first.","err"); return; }
+  const { out, bad } = parseDeps($("deps").value);
+  if(bad.length){ toast("Fix this line: "+bad[0],"err"); return; }
+  if(!out.length){ toast("Add at least one line.","err"); return; }
+  const key = d => d.package+"|"+d.version+"|"+d.url;
+  const known = new Set(entries.map(r => r.package+"|"+r.version+"|"+r.url));
+  const todo = out.filter(d => !known.has(key(d)));
+  if(entries.length + todo.length > MAX_OWN){ toast("A wallet can hold "+MAX_OWN+" entries. You have "+entries.length+".","err"); return; }
+  if(!todo.length){ toast("These lines are already added.","err"); return; }
+  for(const d of todo){
+    const ok = await send("Add "+d.package+" "+d.version,"register",[d.package, d.version, d.url], async()=>{
+      const list = await readJSON("get_entries_by_owner",[account]);
+      const found = Array.isArray(list) && list.some(x => x.url === d.url && x.package === d.package && x.version === d.version);
+      return found ? { ok:true, note:"Added to the contract." } : { ok:false, note:"The transaction was accepted but the entry was not stored." };
+    });
+    if(!ok) break;
+  }
+  $("deps").value = "";
+});
+$("classifyAll").addEventListener("click", async () => {
+  const pending = entries.filter(r => r.verdict === "NOT_CHECKED");
+  if(!pending.length){ toast("Everything is already checked.","err"); return; }
+  for(const r of pending){ await check(r.id); }
+});
+$("example").addEventListener("click", () => { $("deps").value = EXAMPLE; });
+$("reload").addEventListener("click", reload);
+$("policy").addEventListener("change", render);
+$("connect").addEventListener("click", connect);
+$("saveAddr").addEventListener("click", () => { store.set("ac_contract", addr()); entries = []; render(); reload(); toast("Contract address saved."); });
+$("contract").value = store.get("ac_contract") || DEFAULT_CONTRACT;
+reload();
+</script>
+</body>
+</html>
