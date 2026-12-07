@@ -22,4 +22,4 @@ Before you release, you want to know whether the versions of the libraries you p
 Open the GitHub Pages link, click **Connect wallet** (MetaMask on GenLayer Studio, with test GEN from the Studio Fund button), press **Load example**, **Add to chain**, then **Check all not-yet-checked**.
 
 ## Tests
-The contract has 21 local tests (`python -m pytest tests -q` in the contract repo). The app flow (add, check, policies, limits, duplicates, bad input, fee retries) was checked in a browser against a mock of the SDK.
+The contract has 22 local tests (`python -m pytest tests -q` in the contract repo). The app flow (add, check, policies, limits, duplicates, bad input, fee retries) was checked in a browser against a mock of the SDK.
