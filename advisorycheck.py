@@ -18,6 +18,7 @@ MAX_HISTORY = 10
 MAX_RECENT = 20
 MAX_RANGES = 4
 PARTS = 4
+MAX_TRIES = 3
 
 NAME_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.@/"
 
@@ -303,8 +304,15 @@ class AdvisoryCheck(gl.contract.Contract):
             if page.strip() == "":
                 return json.dumps({"status": "UNREACHABLE", "verdict": "", "fixed_in": "",
                                    "ranges": [], "quote": "", "why": ""})
-            res = gl.nondet.exec_prompt(build_prompt(page, package))
-            return json.dumps(parse_result(res, page, package, version), sort_keys=True)
+            # A model reply is sometimes cut off or empty. Ask again (up to 3 times in all) and
+            # keep the first answer that passes every check. The checks are never loosened.
+            result = None
+            for _ in range(MAX_TRIES):
+                res = gl.nondet.exec_prompt(build_prompt(page, package))
+                result = parse_result(res, page, package, version)
+                if result["verdict"] != "UNKNOWN":
+                    break
+            return json.dumps(result, sort_keys=True)
 
         out = json.loads(gl.eq_principle.prompt_comparative(
             leader,

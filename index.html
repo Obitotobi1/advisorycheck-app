@@ -94,7 +94,7 @@ th{color:var(--mute);font-weight:600}
 <div id="toast" role="status"></div>
 
 <script type="module">
-const DEFAULT_CONTRACT = "0x4E0A921e2ea00864FBcE575A7D9612191e142Bf8";
+const DEFAULT_CONTRACT = "0x093Efc47dE9dc34F487C459189931eA539131688";
 const MAX_OWN = 10;
 const NAME_RE = /^[A-Za-z0-9_.@\/-]{1,60}$/;
 const VER_RE = /^\d{1,6}(\.\d{1,6}){0,3}$/;
@@ -333,8 +333,8 @@ $("example").addEventListener("click", () => { $("deps").value = EXAMPLE; });
 $("reload").addEventListener("click", reload);
 $("policy").addEventListener("change", render);
 $("connect").addEventListener("click", connect);
-$("saveAddr").addEventListener("click", () => { store.set("ac_contract", addr()); entries = []; render(); reload(); toast("Contract address saved."); });
-$("contract").value = store.get("ac_contract") || DEFAULT_CONTRACT;
+$("saveAddr").addEventListener("click", () => { store.set("ac_contract2", addr()); entries = []; render(); reload(); toast("Contract address saved."); });
+$("contract").value = store.get("ac_contract2") || DEFAULT_CONTRACT;
 reload();
 </script>
 </body>
